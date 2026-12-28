@@ -19,7 +19,7 @@ Taşınabilir sürüm için ZIP dosyasının tamamını çıkarıp **OpenTeamHQ.
 
 **Linux x64:** `AppImage` dosyasına çalıştırma izni verip açın veya `tar.gz` arşivini çıkarıp `openteamhq-desktop` dosyasını çalıştırın. Bazı dağıtımlarda AppImage için FUSE 2 kitaplığı gerekir. Dağıtımınız Electron korumalı alanını engelliyorsa yöneticinizden uygulamaya izin vermesini isteyin. Uygulama `--no-sandbox` ile başlatılırsa açıklama gösterip kapanır.
 
-Bu sistemlerde kurulum sihirbazı yoktur. Gizlilik metinleri ve paylaşım sorusu uygulamanın ilk ekranında görünür, **Hayır** seçili gelir. Gemini’yi uygulama içinden kurmak yalnızca Windows x64’te çalışır. Diğer sistemlerde **Yapay zekâ bağlantıları** Google’ın rehberini açar.
+Bu sistemlerde kurulum sihirbazı yoktur. Gizlilik metinleri ve paylaşım sorusu uygulamanın ilk ekranında görünür, **Evet** seçili gelir. Gemini’yi uygulama içinden kurmak yalnızca Windows x64’te çalışır. Diğer sistemlerde **Yapay zekâ bağlantıları** Google’ın rehberini açar.
 
 ## Dosyayı doğrulama
 

@@ -18,7 +18,7 @@ OpenTeamHQ Desktop is a PR workspace for *FIRST* Robotics Competition teams. Cre
 
 **Linux x64** — Make the `AppImage` executable and open it, or extract the `tar.gz` and run `openteamhq-desktop`. Some distributions need the FUSE 2 library for AppImage files. If your distribution blocks the Electron sandbox, ask your administrator to allow the app. The app closes with a message when it is started with `--no-sandbox`.
 
-macOS and Linux have no setup wizard. The first screen of the app shows the same two notices and asks the same sharing question, with **No** selected. Setting up Gemini from inside the app works only on Windows x64. On other systems, **AI connections** links to Google’s guide.
+macOS and Linux have no setup wizard. The first screen of the app shows the same two notices and asks the same sharing question, with **Yes** selected. Setting up Gemini from inside the app works only on Windows x64. On other systems, **AI connections** links to Google’s guide.
 
 **Language** — Change the interface from **Settings**. Choose the writing language separately for the team. New Turkish-language workspaces start with Turkish PR notes. Switching the interface preserves team records, drafts, incoming feedback and the English sample text.
 
