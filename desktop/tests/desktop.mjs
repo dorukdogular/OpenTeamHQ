@@ -98,6 +98,8 @@ const launch = async () => {
     // No external address is reachable from the registration tests.
     globalThis.setupRequests = []
     globalThis.fetch = async (url, options) => {
+      // Ollama status checks stay on this computer. Treat it as not running.
+      if (String(url).startsWith('http://127.0.0.1:11434/')) throw Error('not running')
       globalThis.setupRequests.push({ url, method: options.method, body: options.body })
       return new Response(null, {
         status: options.method === 'HEAD' ? 204 : 201,

@@ -78,7 +78,10 @@ export const agyArgs = [
   '2m',
 ]
 export type State = 'available' | 'signed-out' | 'connected' | 'missing' | 'wrong-account' | 'unknown'
-export type Connections = Record<Direct, State> & { googleSetupAvailable: boolean }
+export type Connections = Record<Direct, State> & {
+  googleSetupAvailable: boolean
+  ollamaModels: string[]
+}
 interface CliRun {
   program: string
   args: string[]
@@ -269,6 +272,65 @@ export async function gemini(
   return value
 }
 
+// Fixed loopback address. OLLAMA_HOST is ignored so a request cannot leave this computer.
+const ollamaUrl = 'http://127.0.0.1:11434/api/'
+/** Installed models that run here. Returns null when Ollama is not running. */
+export async function ollamaModels(send: typeof fetch = fetch, signal?: AbortSignal) {
+  try {
+    const limit = AbortSignal.timeout(3000)
+    const response = await send(ollamaUrl + 'tags', {
+      method: 'GET',
+      redirect: 'error',
+      signal: signal ? AbortSignal.any([signal, limit]) : limit,
+    })
+    if (!response.ok) return null
+    const data = (await response.json()) as {
+      models?: Array<{ name?: string; remote_host?: string; remote_model?: string }>
+    }
+    if (!Array.isArray(data.models)) return null
+    return data.models
+      .filter((m) => !m.remote_host && !m.remote_model)
+      .map((m) => String(m.name ?? ''))
+      .filter((name) => name && name.length <= 100 && !/[:-]cloud$|embed/i.test(name))
+  } catch {
+    return null
+  }
+}
+export async function ollama(
+  text: string,
+  model: string,
+  signal: AbortSignal,
+  send: typeof fetch = fetch,
+) {
+  const models = await ollamaModels(send, signal)
+  if (signal.aborted) throw Error('Request canceled.')
+  if (!models) throw Error('Start Ollama on this computer, then try again.')
+  if (!models.includes(model)) throw Error('Choose a model that is installed in Ollama.')
+  const response = await send(ollamaUrl + 'chat', {
+    method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(280000)]),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: 'user', content: text }],
+      format: outputFormat,
+      stream: false,
+      // The default context is small and Ollama would silently drop the start of a long prompt.
+      options: { num_ctx: text.length > 16000 ? 32768 : 16384 },
+    }),
+  })
+  if (!response.ok) throw Error('Ollama could not run this model. Check it in Ollama and retry.')
+  const data = (await response.json()) as { message?: { content?: string }; done_reason?: string }
+  const value = data.message?.content?.trim()
+  if (!value || data.done_reason === 'length')
+    throw Error('The local model did not finish its reply. Try a shorter draft or another model.')
+  return value
+}
+
+const ollamaState = (models: string[] | null): State =>
+  !models ? 'missing' : models.length ? 'connected' : 'signed-out'
+
 export class Providers {
   private task?: AbortController
   private key = ''
@@ -279,6 +341,7 @@ export class Providers {
     private binary: string,
     private dir: string,
     private run = runTool,
+    private send: typeof fetch = (url, init) => fetch(url, init),
   ) {
     this.home = path.join(dir, 'review-account')
     this.sandbox = path.join(dir, 'empty-review-folder')
@@ -289,6 +352,9 @@ export class Providers {
     this.task = new AbortController()
     try {
       return await work(this.task.signal)
+    } catch (e) {
+      if (this.task.signal.aborted) throw Error('Request canceled.')
+      throw e
     } finally {
       this.task = undefined
     }
@@ -310,7 +376,7 @@ export class Providers {
     return agyBinary() || (await connectorPath(this.dir, signal))
   }
   private async tool(
-    kind: Exclude<Direct, 'gemini'>,
+    kind: Exclude<Direct, 'gemini' | 'ollama'>,
     args: string[],
     signal: AbortSignal,
     input = '',
@@ -329,6 +395,7 @@ export class Providers {
   }
   async status(name: Direct, signal: AbortSignal = new AbortController().signal): Promise<State> {
     if (name === 'gemini') return this.key ? 'connected' : 'signed-out'
+    if (name === 'ollama') return ollamaState(await ollamaModels(this.send, signal))
 
     if (name !== 'antigravity' && !fs.existsSync(this.binary)) return 'missing'
     const agy = name === 'antigravity'
@@ -352,10 +419,22 @@ export class Providers {
     }
   }
   async inspect(): Promise<Connections> {
-    const [chatgpt, codex, antigravity, gemini] = await Promise.all(
-      (['chatgpt', 'codex', 'antigravity', 'gemini'] as const).map((p) => this.status(p)),
-    )
-    return { chatgpt, codex, antigravity, gemini, googleSetupAvailable }
+    const [chatgpt, codex, antigravity, gemini, models] = await Promise.all([
+      this.status('chatgpt'),
+      this.status('codex'),
+      this.status('antigravity'),
+      this.status('gemini'),
+      ollamaModels(this.send),
+    ])
+    return {
+      chatgpt,
+      codex,
+      antigravity,
+      gemini,
+      ollama: ollamaState(models),
+      ollamaModels: models ?? [],
+      googleSetupAvailable,
+    }
   }
   async login(name: 'chatgpt' | 'antigravity', logout: boolean) {
     return this.runOnce(async (signal) => {
@@ -369,6 +448,7 @@ export class Providers {
   async ask(name: Direct, prompt: string, model: string = agyModel) {
     return this.runOnce(async (signal) => {
       if (name === 'gemini') return gemini(prompt, this.key, signal, this.model)
+      if (name === 'ollama') return ollama(prompt, model, signal, this.send)
       const status = await this.status(name, signal)
       if (signal.aborted) throw Error('Request canceled.')
       if (status !== 'connected')

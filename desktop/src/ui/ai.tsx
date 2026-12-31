@@ -46,6 +46,8 @@ const copy: Record<Direct, string> = {
     'Use a signed-in Google Antigravity CLI on this computer. OpenTeamHQ requests strict tool permissions. Use a trusted installation and review its own settings.',
   gemini:
     'For adult mentors using a school-approved, paid Google API project. Requests may incur charges. The key stays in memory until you disconnect or quit.',
+  ollama:
+    'Free local models with no account or key. The prompt stays on this computer and works offline. Install Ollama, download a model, then refresh. Small models can give weak reviews.',
 }
 function StateLabel({ state }: { state?: State }) {
   return (
@@ -209,6 +211,12 @@ export function ConnectionsPage() {
                           <ArrowUpRight />
                         </Button>
                       ))}
+                    {p === 'ollama' && !online && (
+                      <Button skin="line" onClick={() => run(() => window.hq.link('ollama'))}>
+                        {uiText('Ollama setup guide')}
+                        <ArrowUpRight />
+                      </Button>
+                    )}
                     {p === 'gemini' &&
                       (online ? (
                         <Button onClick={() => gemini(true)}>{uiText('Disconnect')}</Button>
@@ -284,11 +292,11 @@ export function ConnectionsPage() {
       <h2>{uiText('Browser handoff')}</h2>
       <p>
         {uiText(
-          'Choose ChatGPT or Gemini in the review window. Copy a checked prompt, paste it into your own browser session and bring the JSON reply back here. Browser logins stay in the browser.',
+          'Choose ChatGPT, Gemini or Copilot in the review window. Copy a checked prompt, paste it into your own browser session and bring the JSON reply back here. Browser logins stay in the browser.',
         )}
       </p>
       <div className="row">
-        {(['webChat', 'webGem'] as const).map((p) => (
+        {(['webChat', 'webGem', 'webCopilot'] as const).map((p) => (
           <Button key={p} skin="line" onClick={() => setProvider(p)}>
             {p === provider && <Check />}
             {uiText(providerLabels[p])}
@@ -331,6 +339,7 @@ export function AssistantDialog() {
   }))
   const [model, setModel] = useState(agyModel)
   const [consent, setConsent] = useState(false)
+  const [picked, setPicked] = useState('')
   const [paste, setPaste] = useState(false)
   const [raw, setRaw] = useState('')
   const [response, setResponse] = useState<AssistantResult | null>(null)
@@ -339,7 +348,9 @@ export function AssistantDialog() {
   const [elapsed, setElapsed] = useState(0)
   const chosen = useRef(false)
   const [pending, setPending] = useState(false)
-  const web = provider === 'webChat' || provider === 'webGem'
+  const web = provider === 'webChat' || provider === 'webGem' || provider === 'webCopilot'
+  const localModels = connections?.ollamaModels ?? []
+  const local = localModels.includes(picked) ? picked : (localModels[0] ?? '')
   const available = web || connections?.[provider as Direct] === 'connected'
   useEffect(() => {
     let active = true
@@ -412,7 +423,7 @@ export function AssistantDialog() {
           options,
           provider,
           preview,
-          model: provider === 'antigravity' ? model : undefined,
+          model: provider === 'antigravity' ? model : provider === 'ollama' ? local : undefined,
         })
         if (web) {
           setCustom(false)
@@ -586,6 +597,24 @@ export function AssistantDialog() {
                         setConsent(false)
                       }}
                     />
+                  </Field>
+                )}
+                {provider === 'ollama' && localModels.length > 0 && (
+                  <Field label={uiText('Local model')}>
+                    <select
+                      disabled={task.busy}
+                      value={local}
+                      onChange={(e) => {
+                        setPicked(e.target.value)
+                        setConsent(false)
+                      }}
+                    >
+                      {localModels.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
                   </Field>
                 )}
                 <Field label={uiText('What do you need?')}>
