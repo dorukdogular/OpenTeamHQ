@@ -74,6 +74,7 @@ const urls = {
   google: 'https://ai.google.dev/gemini-api/docs/api-key',
   openai: 'https://learn.chatgpt.com/docs/auth',
   ollama: 'https://ollama.com/download',
+  claude: 'https://code.claude.com/docs/en/authentication',
 } as const
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',

@@ -44,6 +44,8 @@ const copy: Record<Direct, string> = {
     'Use your existing Codex sign-in with ChatGPT on this device. API key billing is disabled for this connection.',
   antigravity:
     'Use a signed-in Google Antigravity CLI on this computer. OpenTeamHQ requests strict tool permissions. Use a trusted installation and review its own settings.',
+  claude:
+    'For users aged 18 or older. Uses the Claude Code sign-in already on this computer. To sign in, run claude auth login in a terminal, then refresh. Your Claude plan or API billing applies.',
   gemini:
     'For adult mentors using a school-approved, paid Google API project. Requests may incur charges. The key stays in memory until you disconnect or quit.',
   ollama:
@@ -211,6 +213,12 @@ export function ConnectionsPage() {
                           <ArrowUpRight />
                         </Button>
                       ))}
+                    {p === 'claude' && !online && (
+                      <Button skin="line" onClick={() => run(() => window.hq.link('claude'))}>
+                        {uiText('Claude sign-in guide')}
+                        <ArrowUpRight />
+                      </Button>
+                    )}
                     {p === 'ollama' && !online && (
                       <Button skin="line" onClick={() => run(() => window.hq.link('ollama'))}>
                         {uiText('Ollama setup guide')}
@@ -689,6 +697,13 @@ export function AssistantDialog() {
             {provider === 'gemini' && (
               <p className="hint">
                 {uiText('The Gemini API uses your paid Google project. Usage charges may apply.')}
+              </p>
+            )}
+            {provider === 'claude' && (
+              <p className="hint">
+                {uiText(
+                  'Claude is for users aged 18 or older. Uses your own Claude account, plan and privacy settings.',
+                )}
               </p>
             )}
             {provider === 'antigravity' && (

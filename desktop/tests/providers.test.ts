@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {
   agyArgs,
+  claudeArgs,
   cliEnvironment,
   defaultModel,
   gemini,
@@ -282,4 +283,28 @@ test('Ollama stays on this computer, hides cloud models and requires an installe
     }),
     /Start Ollama/,
   )
+})
+test('Claude Code uses the existing sign-in with no tools and takes the prompt on stdin', async (t) => {
+  const calls: Parameters<typeof runTool>[0][] = []
+  let signedIn = true
+  const p = new Providers(
+    process.execPath,
+    tmp(t),
+    async (options) => {
+      calls.push(options)
+      if (options.args[0] === 'auth') return { code: signedIn ? 0 : 1, out: '', err: '' }
+      const out = JSON.stringify({ is_error: false, structured_output: JSON.parse(answer) })
+      return { code: 0, out, err: '' }
+    },
+    fetch,
+    () => process.execPath,
+  )
+  assert.equal(await p.ask('claude', 'Synthetic only.'), answer)
+  const run = calls[1]
+  assert.deepEqual(run.args, claudeArgs)
+  assert.equal(run.args[run.args.indexOf('--tools') + 1], '')
+  assert.equal(run.input, 'Synthetic only.')
+  assert.equal(run.env.ANTHROPIC_API_KEY, undefined)
+  signedIn = false
+  await assert.rejects(p.ask('claude', 'Test'), /sign-in/)
 })
