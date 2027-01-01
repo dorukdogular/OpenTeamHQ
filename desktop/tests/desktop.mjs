@@ -414,6 +414,9 @@ try {
   await win.getByText('The evidence is weak').waitFor()
   fs.writeFileSync(log, fs.readFileSync(log, 'utf8').replace('estimate', 'verifiable'))
   await win.getByText('The evidence is weak').waitFor({ state: 'detached' })
+  // The gap notice follows the change after a pause. Let it show first, or it can
+  // replace the notice of the next export.
+  await win.locator('.toast').filter({ hasText: '0 new, 1 closed' }).waitFor()
   await nav('Handover')
   await win.getByText(/^No backup\./).waitFor()
   await check('handover')
